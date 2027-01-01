@@ -32,12 +32,12 @@ jobs:
 
       - name: Commit if changed
         run: |
-          if [ -z "$(git status --porcelain rides.json)" ]; then
+          if [ -z "$(git status --porcelain rides.json sessions.json)" ]; then
             echo "変更なし"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add rides.json
-          git commit -m "Strava: rides.json を更新"
+          git add rides.json sessions.json
+          git commit -m "Strava: 記録を更新"
           git push
