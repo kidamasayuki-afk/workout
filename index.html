@@ -120,6 +120,7 @@ textarea.code{height:130px;font-size:13px;font-family:ui-monospace,Menlo,monospa
 nav button{white-space:nowrap}
 .fld select,.fld textarea{color:var(--text)}
 .row>label.btn{display:flex;color:var(--text);font-size:14px}
+#mini{padding:4px 6px 4px 14px}#mini button{min-height:44px;text-align:left;font-weight:600}#mini button+button{padding:0 12px;border-left:1px solid currentColor;border-radius:0}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -131,7 +132,7 @@ nav button{white-space:nowrap}
 <section id="v-stat"></section>
 <section id="v-conf"></section>
 </main>
-<button id="mini" data-a="resume"><span class="grow">記録中 <span id="miniT"></span></span><span>再開 ›</span></button>
+<div id="mini"><button class="grow" data-a="resume">記録中 <span id="miniT"></span>　再開 ›</button><button data-a="discard">破棄</button></div>
 <nav><div id="nav">
 <button data-v="work" class="on"><svg viewBox="0 0 24 24"><path d="M3 9v6M6.5 6.5v11M17.5 6.5v11M21 9v6M6.5 12h11"/></svg>ワークアウト</button>
 <button data-v="hist"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.8V6M16 2.8V6"/></svg>履歴</button>
@@ -140,7 +141,7 @@ nav button{white-space:nowrap}
 <button data-v="conf"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>設定</button>
 </div></nav>
 <div id="sess"><div class="sh"><div>
-<div style="display:flex;align-items:center;gap:8px"><button class="dots" data-a="minimize" aria-label="たたむ">⌄</button><b class="grow" id="sTitle"></b><button class="btn pri fit" data-a="finish">完了</button></div>
+<div style="display:flex;align-items:center;gap:8px"><button class="dots" data-a="minimize" aria-label="たたむ">⌄</button><b class="grow" id="sTitle"></b><button class="btn bad fit" data-a="discard">破棄</button><button class="btn pri fit" data-a="finish">完了</button></div>
 <div class="stats" id="sStats"></div></div></div><div id="sitems"></div></div>
 <div id="rest"><span id="rbar"></span><div><button data-a="rest-15">−15</button><b id="restT"></b><button data-a="rest+15">＋15</button><button data-a="restskip">終了</button></div></div>
 <div id="modal"><div id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -605,7 +606,7 @@ function addCustom(d, df){ if (all().some(c => c.day === d && c.ex === df.ex)) r
 function mkItem(it, added){ const t = tgt(it);
   return {ex:it.ex, kind:kindOf(it), time:t.time, memo:"", added:!!added, sets:Array.from({length:t.sets}, () => ({t:"n", kg:null, reps:null, sec:null, done:false}))}; }
 function start(k){
-  if (S) { if (!confirm("記録中のワークアウトがあります。再開しますか？")) return; closeSheet(); return openSess(); }
+  if (S) return discardSheet(k);
   S = {date:today(), day:k, start:Date.now(), items:dayItems(k).map(i => mkItem(i)), rest:null};
   saveS(); closeSheet(); openSess();
 }
@@ -695,10 +696,14 @@ function plateCalc(kg, b){ let w = (kg - b) / 2; if (!(kg >= 0)) return "重量�
 function plateSheet(i){ const x = S.items[i], it = itOf(x), q = x.sets.find(s => !s.done && s.kg) || {}, kg = q.kg || suggest(it, S.date).kg || baseOf(it); sheet(() => '<h3>プレート計算</h3><div class="sub">' + esc(x.ex) + '</div><div class="row"><label>合計（kg）<input id="p-kg" inputmode="decimal" value="' + kg + '"></label><label>本体・バー（kg）<input id="p-b" inputmode="decimal" value="' + baseOf(it) + '"></label></div><div class="sug" style="display:block;font-size:16px" id="p-out">' + plateCalc(kg, baseOf(it)) + '</div><label class="fld">ジムにあるプレート（kg・カンマ区切り）<input id="p-l" value="' + platesOf().join(",") + '"></label><div class="row"><button class="btn pri" data-a="platesave" data-k="' + esc(key(it)) + '">本体とプレートを保存</button></div>'); }
 document.addEventListener("input", e => { if (/^p-(kg|b)$/.test(e.target.id)) $("p-out").innerHTML = plateCalc(numIn($("p-kg").value), numIn($("p-b").value) || 0); });
 
+/* 破棄 */
+function discardSheet(next){ const n = sessDone().length; sheet(() => '<h3>' + (S.edit ? "編集をやめますか" : "このワークアウトを破棄しますか") + '</h3><div class="sub" style="margin-top:6px">' + (S.edit ? "変更は保存されません。元の記録は残ります。" : (n ? "✓を付けた" + n + "セットも消えます。" : "✓を付けたセットがないため、保存する記録はありません。") + "過去の記録は消えません。") + '</div><div class="row"><button class="btn" data-a="resume2">' + (next ? "記録中のほうを再開" : "記録に戻る") + '</button><button class="btn bad" data-a="dropsess"' + (next ? ' data-k="' + esc(next) + '"' : '') + '>' + (S.edit ? "編集をやめる" : next ? "破棄して新しく開始" : "破棄する") + '</button></div>'); }
+function dropSess(next){ S = null; saveS(); if (wl) wl.release().catch(() => {}); closeSheet(); minimize(); tick(); if (next) start(next); else toast("破棄しました"); }
+
 /* 完了 */
 function finish(){
   const d = sessDone(), un = S.items.reduce((a, x) => a + x.sets.filter(s => !s.done).length, 0), add = S.items.filter(x => x.added && !all().some(c => key(c) === S.day + "|" + x.ex));
-  if (!d.length && !S.items.some(x => x.raw)) return alert("完了したセットがありません。✓を押すと記録されます");
+  if (!d.length && !S.items.some(x => x.raw)) return discardSheet();
   const min = S.edit ? S.min || "" : Math.max(1, Math.round((Date.now() - S.start) / 60000));
   sheet(() => '<h3>ワークアウトを完了</h3><div class="kpis" style="margin:12px 0"><div class="card"><span>ボリューム</span><b>' + cma(vol(d)) + '</b><span>kg</span></div><div class="card"><span>セット</span><b>' + d.length + '</b><span>完了</span></div><div class="card"><span>自己ベスト</span><b>' + d.filter(s => s.pr).length + '</b><span>更新</span></div></div>' +
     (un ? '<div class="warn">✓のない' + un + 'セットは保存されません。</div>' : '') + '<label class="fld" style="margin-top:10px">時間（分）<input id="fMin" inputmode="numeric" value="' + min + '"></label>' +
@@ -950,7 +955,7 @@ const ACT = {
   stype:(b, i) => { const j = b.dataset.j; sheet(() => '<h3>セットの種類</h3>' + [["n","通常"],["w","ウォームアップ（集計に含めない）"],["d","ドロップセット"],["f","限界まで"]].map(t => '<button class="li" data-a="sett" data-i="' + i + '" data-j="' + j + '" data-n="' + t[0] + '"><b>' + t[1] + '</b>' + (S.items[i].sets[j].t === t[0] ? ' <span class="badge">選択中</span>' : '') + '</button>').join("") + '<button class="li" style="color:var(--bad)" data-a="sett" data-i="' + i + '" data-j="' + j + '" data-n="x"><b>このセットを削除</b></button>'); },
   sett:b => { const x = S.items[b.dataset.i]; if (b.dataset.n === "x") x.sets.splice(b.dataset.j, 1); else x.sets[b.dataset.j].t = b.dataset.n; saveS(); closeSheet(); redraw(Number(b.dataset.i)); },
   mv:b => { const i = Number(b.dataset.i), j = i + Number(b.dataset.n), a = S.items; [a[i], a[j]] = [a[j], a[i]]; saveS(); drawSess(); exMenu(j); }, rmex:b => { if (S.items[b.dataset.i].sets.some(s => s.done) && !confirm("完了済みのセットも消えます。外しますか？")) return; S.items.splice(b.dataset.i, 1); saveS(); closeSheet(); drawSess(); },
-  discard:() => { if (!confirm(S.edit ? "変更を保存せずに閉じますか？" : "記録中の内容をすべて破棄しますか？")) return; S = null; saveS(); if (wl) wl.release().catch(() => {}); minimize(); tick(); },
+  discard:() => discardSheet(), resume2:() => { closeSheet(); openSess(); }, dropsess:b => dropSess(b.dataset.k),
   "rest-15":() => { S.rest.end -= 15000; saveS(); tick(); }, "rest+15":() => { S.rest.end += 15000; S.rest.total += 15; saveS(); tick(); }, restskip:() => { S.rest = null; saveS(); tick(); },
   cal:b => { const d = new Date(calM[0], calM[1] + Number(b.dataset.n), 1); calM = [d.getFullYear(), d.getMonth()]; vHist(); }, more:() => { hN += 20; vHist(); }, wo:b => woSheet(Number(b.dataset.n)), edit:b => editSess(b.dataset.d, b.dataset.k),
   delwo:b => { if (!confirm("このワークアウトを削除しますか？（Driveに書き出した分は残ります）")) return; const o = logAll[b.dataset.d]; Object.keys(o).forEach(k => { if (k.startsWith(b.dataset.k + "|")) delete o[k]; }); if (!Object.keys(o).length) delete logAll[b.dataset.d]; delete META[b.dataset.d + "|" + b.dataset.k]; put("workout-meta", META); put("workout-log-all", logAll); build(); closeSheet(); vHist(); },
