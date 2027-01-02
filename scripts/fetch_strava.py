@@ -9,11 +9,11 @@ API 呼び出しは 1〜2 回で済む。
 """
 
 import json
-import os
-import sys
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
+
+from strava_token import get_token
 
 API = "https://www.strava.com/api/v3"
 RIDES_OUT = "rides.json"
@@ -39,13 +39,6 @@ SESSION_LABEL = {
 POWER_WINDOWS = [(5, "5秒"), (60, "1分"), (300, "5分"), (1200, "20分"), (3600, "1時間")]
 
 
-def post(url, data):
-    body = urllib.parse.urlencode(data).encode()
-    req = urllib.request.Request(url, data=body, method="POST")
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
-
-
 def get(path, token, **params):
     url = API + path
     if params:
@@ -53,28 +46,6 @@ def get(path, token, **params):
     req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
-
-
-def get_token():
-    for k in ("STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET", "STRAVA_REFRESH_TOKEN"):
-        if not os.environ.get(k):
-            sys.exit("環境変数 %s が設定されていません" % k)
-    res = post(
-        "https://www.strava.com/oauth/token",
-        {
-            "client_id": os.environ["STRAVA_CLIENT_ID"],
-            "client_secret": os.environ["STRAVA_CLIENT_SECRET"],
-            "refresh_token": os.environ["STRAVA_REFRESH_TOKEN"],
-            "grant_type": "refresh_token",
-        },
-    )
-    # Strava はリフレッシュトークンを更新して返すことがある。
-    # その場合はログに出すので、Secrets を差し替える。
-    new = res.get("refresh_token")
-    if new and new != os.environ["STRAVA_REFRESH_TOKEN"]:
-        print("::warning::リフレッシュトークンが更新されました。"
-              "Secrets の STRAVA_REFRESH_TOKEN を次の値に差し替えてください: " + new)
-    return res["access_token"]
 
 
 def best_power(watts, seconds):

@@ -1,0 +1,46 @@
+name: Strava post
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "post または auth"
+        required: true
+        type: choice
+        options: [post, auth]
+      payload:
+        description: "アプリが送るデータ"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Send to Strava
+        env:
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+          STRAVA_REFRESH_TOKEN: ${{ secrets.STRAVA_REFRESH_TOKEN }}
+        run: python scripts/strava_post.py
+
+      - name: Save token if changed
+        if: always()
+        run: |
+          if [ -f .strava-token.enc ] && [ -n "$(git status --porcelain .strava-token.enc)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .strava-token.enc
+            git commit -q -m "Strava: 許可情報を更新（暗号化）"
+            git pull --rebase -q && git push -q
+          fi
